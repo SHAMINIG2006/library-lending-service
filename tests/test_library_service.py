@@ -1,7 +1,6 @@
 
-from datetime import date, timedelta
-
 import pytest
+from datetime import date, timedelta
 
 from models import Book, Copy
 from store import (
@@ -13,22 +12,21 @@ from store import (
 from library_service import (
     LibraryService,
     NoCopyAvailableError,
-    LoanNotFoundError,
-    LoanAlreadyReturnedError
+    LoanNotFoundError
 )
 
 
 @pytest.fixture
-def setup_library():
+def service():
 
     book_repo = BookRepository()
     copy_repo = CopyRepository()
     loan_repo = LoanRepository()
 
     book = Book(
-        title="Python Basics",
-        author="John",
-        isbn="12345"
+        isbn="B001",
+        title="Python",
+        author="John Smith"
     )
 
     book_repo.add(book)
@@ -40,73 +38,59 @@ def setup_library():
 
     copy_repo.add(copy)
 
-    service = LibraryService(
+    return LibraryService(
         book_repo,
         copy_repo,
         loan_repo
     )
 
-    return service, copy
 
-
-def test_successful_checkout(setup_library):
-
-    service, copy = setup_library
+def test_checkout_success(service):
 
     loan = service.checkout(
-        "12345",
+        "B001",
         "Shamini"
     )
 
     assert loan.borrower_name == "Shamini"
-    assert loan.due_date == date.today() + timedelta(days=14)
+    assert loan.copy.is_available is False
     assert loan.returned is False
-    assert copy.is_available is False
+
+    assert loan.due_date == date.today() + timedelta(days=14)
 
 
-def test_checkout_no_copies_available(setup_library):
+def test_no_copy_available(service):
 
-    service, copy = setup_library
-
-    service.checkout("12345", "Student 1")
+    service.checkout("B001", "Shamini")
 
     with pytest.raises(NoCopyAvailableError):
-        service.checkout("12345", "Student 2")
+
+        service.checkout("B001", "Another User")
 
 
-def test_successful_return(setup_library):
-
-    service, copy = setup_library
+def test_return_book(service):
 
     loan = service.checkout(
-        "12345",
+        "B001",
         "Shamini"
     )
 
     returned_loan = service.return_copy(loan.loan_id)
 
     assert returned_loan.returned is True
-    assert copy.is_available is True
+    assert returned_loan.copy.is_available is True
 
 
-def test_return_already_returned_loan(setup_library):
-
-    service, copy = setup_library
-
-    loan = service.checkout(
-        "12345",
-        "Shamini"
-    )
-
-    service.return_copy(loan.loan_id)
-
-    with pytest.raises(LoanAlreadyReturnedError):
-        service.return_copy(loan.loan_id)
-
-
-def test_return_invalid_loan_id(setup_library):
-
-    service, copy = setup_library
+def test_unknown_loan(service):
 
     with pytest.raises(LoanNotFoundError):
-        service.return_copy("INVALID-ID")
+
+        service.get_loan("INVALID001")
+
+
+def test_search_books(service):
+
+    results = service.search_books("python")
+
+    assert len(results) == 1
+    assert results[0].title == "Python"

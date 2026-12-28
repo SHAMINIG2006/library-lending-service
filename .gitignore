@@ -1,26 +1,26 @@
 
-# Python cache files
+# Python cache
 __pycache__/
 *.py[cod]
 
-# Pytest cache
-.pytest_cache/
-
 # Virtual environments
-venv/
 .venv/
+venv/
 env/
 
-# Environment variables and secrets
+# Pytest
+.pytest_cache/
+
+# Environment variables
 .env
 
-# Coverage reports
+# Coverage
 .coverage
 htmlcov/
 
-# IDE settings
+# IDE
 .vscode/
 
-# Operating system files
+# Operating system
 .DS_Store
 Thumbs.db

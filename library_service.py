@@ -1,9 +1,6 @@
 
 from datetime import date, timedelta
-from uuid import uuid4
-
 from models import Loan
-
 
 class NoCopyAvailableError(Exception):
     pass
@@ -29,61 +26,136 @@ class LibraryService:
         copy_repository,
         loan_repository
     ):
+
         self.book_repository = book_repository
         self.copy_repository = copy_repository
         self.loan_repository = loan_repository
+
+    # 1. Checkout a book
 
     def checkout(self, isbn, borrower_name):
 
         book = self.book_repository.get(isbn)
 
         if book is None:
-            raise BookNotFoundError(
-                f"Book with ISBN {isbn} not found"
-            )
+            raise BookNotFoundError("Book not found")
 
         copies = self.copy_repository.list_by_isbn(isbn)
 
-        available_copy = None
-
-        for copy in copies:
-            if copy.is_available:
-                available_copy = copy
-                break
+        available_copy = next(
+            (
+                copy for copy in copies
+                if copy.is_available
+            ),
+            None
+        )
 
         if available_copy is None:
             raise NoCopyAvailableError(
                 "No copies available for this book"
             )
 
-        available_copy.is_available = False
+        loan_id = f"L{len(self.loan_repository.list_all()) + 1:04d}"
 
         loan = Loan(
-            loan_id=str(uuid4()),
+            loan_id=loan_id,
             copy=available_copy,
             borrower_name=borrower_name,
             due_date=date.today() + timedelta(days=14)
         )
 
+        available_copy.is_available = False
+
         self.loan_repository.add(loan)
 
         return loan
+
+    # 2. Return a book
 
     def return_copy(self, loan_id):
 
         loan = self.loan_repository.get(loan_id)
 
         if loan is None:
-            raise LoanNotFoundError(
-                f"Loan {loan_id} not found"
-            )
+            raise LoanNotFoundError("Loan not found")
 
         if loan.returned:
             raise LoanAlreadyReturnedError(
-                "This loan has already been returned"
+                "This book has already been returned"
             )
 
         loan.returned = True
         loan.copy.is_available = True
 
         return loan
+
+    # 3. Get loan details
+
+    def get_loan(self, loan_id):
+
+        loan = self.loan_repository.get(loan_id)
+
+        if loan is None:
+            raise LoanNotFoundError("Loan not found")
+
+        return loan
+
+    # 4. Get all books
+
+    def list_books(self):
+
+        return self.book_repository.list_all()
+
+    # 5. Search books with relevance ranking
+
+    def search_books(self, query):
+
+        query = query.strip().casefold()
+
+        if not query:
+            return []
+
+        books = self.book_repository.list_all()
+
+        scored_results = []
+
+        for book in books:
+
+            score = 0
+
+            title = book.title.casefold()
+            author = book.author.casefold()
+
+            # Exact title match: +10
+
+            if title == query:
+                score += 10
+
+            # Title contains query: +5
+
+            if query in title:
+                score += 5
+
+            # Author contains query: +3
+
+            if query in author:
+                score += 3
+
+            if score > 0:
+
+                scored_results.append((score, book))
+
+        # Highest relevance score first
+
+        sorted_results = sorted(
+            scored_results,
+            key=lambda item: item[0],
+            reverse=True
+        )
+
+        # Return only top 10 books
+
+        return [
+            book
+            for score, book in sorted_results[:10]
+        ]
