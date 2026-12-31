@@ -2,6 +2,10 @@
 from models import Book, Copy, Loan
 
 
+# =====================================
+# 1. IN-MEMORY BOOK REPOSITORY
+# =====================================
+
 class BookRepository:
 
     def __init__(self):
@@ -16,6 +20,10 @@ class BookRepository:
     def list_all(self):
         return list(self.books.values())
 
+
+# =====================================
+# 2. IN-MEMORY COPY REPOSITORY
+# =====================================
 
 class CopyRepository:
 
@@ -33,11 +41,14 @@ class CopyRepository:
 
     def list_by_isbn(self, isbn):
         return [
-            copy
-            for copy in self.copies.values()
+            copy for copy in self.copies.values()
             if copy.book.isbn == isbn
         ]
 
+
+# =====================================
+# 3. IN-MEMORY LOAN REPOSITORY
+# =====================================
 
 class LoanRepository:
 
@@ -53,6 +64,10 @@ class LoanRepository:
     def list_all(self):
         return list(self.loans.values())
 
+
+# =====================================
+# 4. DEFAULT IN-MEMORY SERVICE
+# =====================================
 
 def create_default_service():
 
@@ -112,3 +127,53 @@ def create_default_service():
             copy_repository.add(copy)
 
     return service
+
+
+# =====================================
+# 5. CONFIGURED SERVICE
+# =====================================
+
+def create_configured_service(db_path=None):
+
+    from library_service import LibraryService
+    from config import STORAGE_BACKEND, DATABASE_PATH
+
+    # MEMORY MODE
+    if STORAGE_BACKEND == "memory":
+
+        return create_default_service()
+
+    # SQLITE MODE
+    if STORAGE_BACKEND == "sqlite":
+
+        from database.connection import initialize_database
+
+        from repositories.sqlite_repositories import (
+            SqliteBookRepository,
+            SqliteCopyRepository,
+            SqliteLoanRepository,
+            seed_default_data
+        )
+
+        if db_path is None:
+            db_path = DATABASE_PATH
+
+        initialize_database(db_path)
+
+        seed_default_data(db_path)
+
+        book_repository = SqliteBookRepository(db_path)
+
+        copy_repository = SqliteCopyRepository(db_path)
+
+        loan_repository = SqliteLoanRepository(db_path)
+
+        return LibraryService(
+            book_repository,
+            copy_repository,
+            loan_repository
+        )
+
+    raise ValueError(
+        "Unsupported storage backend"
+    )

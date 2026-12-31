@@ -2,7 +2,7 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from store import create_default_service
+from store import create_configured_service
 from library_service import (
     NoCopyAvailableError,
     LoanNotFoundError,
@@ -24,7 +24,7 @@ class CheckoutRequest(BaseModel):
 def create_app(service=None):
 
     if service is None:
-        service = create_default_service()
+        service = create_configured_service()
 
     app = FastAPI(
         title="Library Lending Service API",
