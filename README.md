@@ -1,192 +1,218 @@
+
 # Library Lending Service
 
-A Python-based library lending service built with FastAPI. It supports book management, copy checkout and return, SQLite persistence, configurable storage backends, LRU caching, and concurrency-safe checkout operations.
+A Python-based Library Lending Service built using FastAPI and SQLite. 
+The application provides book management, borrowing and returning operations, 
+ranked book search, bulk book import, and automated testing.
 
 ## Features
 
-- FastAPI REST API.
-- Book, copy, and loan management.
-- SQLite database persistence.
-- In-memory and SQLite storage backends.
-- LRU cache implemented using Python's `OrderedDict`.
-- Search result caching and cache invalidation after checkout and return.
-- Concurrency-safe checkout using SQLite transactions.
-- Automated tests using Pytest.
+- Book listing and management
+- Book checkout and return
+- Loan tracking and details
+- Ranked and case-insensitive book search
+- Bulk book import with duplicate ISBN detection
+- SQLite database persistence
+- In-memory and SQLite storage backends
+- LRU caching and cache invalidation
+- Request logging and response-time monitoring
+- Health check endpoint
+- Automated API testing using pytest
+- GitHub Actions CI integration
 
-## Requirements
+## Technologies Used
 
-- Python 3.10 or later
-- pip
-
-## Installation
-
-Clone the repository:
-
-```powershell
-git clone <your-github-repository-url>
-cd library-lending-service
-```
-
-Create and activate a virtual environment:
-
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-```
-
-Install dependencies:
-
-```powershell
-pip install -r requirements.txt
-```
-
-## Storage Configuration
-
-The application supports two storage backends.
-
-### SQLite backend
-
-SQLite is the default backend. The database is stored at:
-
-```text
-database/library.db
-```
-
-To select SQLite:
-
-```powershell
-$env:LIBRARY_STORAGE = "sqlite"
-```
-
-### In-memory backend
-
-To use in-memory repositories:
-
-```powershell
-$env:LIBRARY_STORAGE = "memory"
-```
-
-To restore the default configuration:
-
-```powershell
-Remove-Item Env:LIBRARY_STORAGE -ErrorAction SilentlyContinue
-```
-
-An optional database path can be configured using:
-
-```powershell
-$env:LIBRARY_DATABASE_PATH = "database/library.db"
-```
-
-## Running the Application
-
-Start the API server:
-
-```powershell
-python main.py
-```
-
-The API runs at:
-
-```text
-http://127.0.0.1:8000
-```
-
-Interactive API documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/` | API welcome and status |
-| GET | `/books` | List books |
-| GET | `/books/search?q=python` | Search books |
-| POST | `/checkout` | Check out a book |
-| POST | `/return/{loan_id}` | Return a borrowed copy |
-| GET | `/loans/{loan_id}` | Get loan details |
-
-Use the interactive Swagger documentation at `/docs` to try the endpoints.
-
-## LRU Cache
-
-The search cache uses Python's `OrderedDict`.
-
-- Recently accessed items move to the most-recently-used position.
-- When capacity is exceeded, the least-recently-used item is removed.
-- Search results are cached to reduce repeated repository calls.
-- Cache entries are cleared after successful checkout and return operations.
-
-## SQLite Concurrency Protection
-
-Checkout operations use SQLite transactions with `BEGIN IMMEDIATE`.
-
-The repository checks for an available copy and updates its availability inside the transaction. This prevents two concurrent checkout requests from successfully borrowing the same last available copy.
-
-A partial unique index also prevents multiple active loans for the same copy.
-
-## Running Tests
-
-Run the complete test suite:
-
-```powershell
-python -m pytest -v
-```
-
-Run individual test modules:
-
-```powershell
-python -m pytest -v tests/test_lru_cache.py
-python -m pytest -v tests/test_sqlite_repository.py
-python -m pytest -v tests/test_concurrency.py
-```
-
-The test suite covers:
-
-- API functionality.
-- Library service operations.
-- LRU cache behaviour.
-- SQLite repository operations.
-- Concurrent checkout protection.
-- Sold-out book integration scenarios.
+- Python 3.13
+- FastAPI
+- SQLite
+- Pydantic
+- Pytest
+- HTTPX
+- Uvicorn
+- Git and GitHub
+- GitHub Actions
 
 ## Project Structure
 
 ```text
 library-lending-service/
 │
-├── cache/
-│   └── lru_cache.py
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 │
 ├── database/
-│   ├── connection.py
-│   └── schema.sql
-│
-├── repositories/
-│   └── sqlite_repositories.py
+│   ├── schema.sql
+│   └── library.db
 │
 ├── tests/
-│   ├── test_api.py
-│   ├── test_library_service.py
-│   ├── test_lru_cache.py
-│   ├── test_sqlite_repository.py
-│   ├── test_concurrency.py
-│   └── test_sold_out_integration.py
 │
 ├── api.py
-├── config.py
-├── library_service.py
 ├── main.py
-├── models.py
+├── config.py
 ├── store.py
+├── models.py
+├── library_service.py
 ├── requirements.txt
 ├── README.md
-└── .gitignore
+└── DEPLOY.md
 ```
 
-## Week 3 Implementation
+## Installation
 
-This project includes SQLite persistence, configurable storage backends, LRU search caching, and concurrency-safe checkout functionality.
+### 1. Clone the Repository
+
+```bash
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd library-lending-service
+```
+
+### 2. Create a Virtual Environment
+
+Windows:
+
+```powershell
+python -m venv venv
+```
+
+Activate it:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+### 3. Install Dependencies
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+## Configuration
+
+The application supports two storage backends.
+
+### SQLite (Default)
+
+```powershell
+$env:LIBRARY_STORAGE = "sqlite"
+```
+
+### In-Memory Storage
+
+```powershell
+$env:LIBRARY_STORAGE = "memory"
+```
+
+Optional custom SQLite database path:
+
+```powershell
+$env:LIBRARY_DATABASE_PATH = "database/custom_library.db"
+```
+
+## Running the Application
+
+```bash
+uvicorn main:app --reload
+```
+
+Application:
+
+http://127.0.0.1:8000
+
+Interactive API documentation:
+
+http://127.0.0.1:8000/docs
+
+Health check:
+
+http://127.0.0.1:8000/health
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/` | Welcome endpoint |
+| GET | `/health` | Health check |
+| GET | `/books` | List all books |
+| GET | `/books/search?q=python` | Search books |
+| POST | `/books/import` | Bulk import books |
+| POST | `/checkout` | Borrow a book |
+| POST | `/return/{loan_id}` | Return a book |
+| GET | `/loans/{loan_id}` | Get loan details |
+
+## Bulk Import Example
+
+Request:
+
+```json
+{
+  "books": [
+    {
+      "title": "Python Programming",
+      "author": "John Smith",
+      "isbn": "PYTHON-001"
+    },
+    {
+      "title": "Database Systems",
+      "author": "Robert Brown",
+      "isbn": "DB-001"
+    }
+  ]
+}
+```
+
+Example response:
+
+```json
+{
+  "message": "Books imported successfully",
+  "total_received": 2,
+  "imported": 2,
+  "skipped_duplicates": 0
+}
+```
+
+## Running Tests
+
+Run all tests:
+
+```bash
+python -m pytest -v
+```
+
+Run a specific test file:
+
+```bash
+python -m pytest tests/test_api.py -v
+```
+
+## Continuous Integration
+
+GitHub Actions automatically runs the test suite when code is pushed to the main branch or a pull request targets main.
+
+Workflow configuration:
+
+`.github/workflows/ci.yml`
+
+## Logging
+
+The application logs HTTP requests with:
+
+- Request method
+- Request URL path
+- HTTP response status
+- Request processing time
+- Errors and exceptions
+
+## Future Improvements
+
+- Authentication and authorization
+- Role-based access control
+- Docker containerization
+- Cloud deployment
+- API rate limiting
+- Frontend integration
+
+## Author
+
+Developed as a Python backend development project.
