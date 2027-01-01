@@ -1,9 +1,13 @@
 
 from datetime import date, timedelta
 
-from models import Loan
+from models import Book, Loan
 from cache.lru_cache import LRUCache
 
+
+# =====================================
+# CUSTOM EXCEPTIONS
+# =====================================
 
 class NoCopyAvailableError(Exception):
     pass
@@ -20,6 +24,10 @@ class BookNotFoundError(Exception):
 class LoanAlreadyReturnedError(Exception):
     pass
 
+
+# =====================================
+# LIBRARY SERVICE
+# =====================================
 
 class LibraryService:
 
@@ -42,12 +50,18 @@ class LibraryService:
             else LRUCache(100)
         )
 
-    # Clear cached search results
+    # =================================
+    # CLEAR SEARCH CACHE
+    # =================================
+
     def invalidate_search_cache(self):
 
         self.search_cache.clear()
 
-    # 1. Checkout a book
+    # =================================
+    # 1. CHECKOUT A BOOK
+    # =================================
+
     def checkout(self, isbn, borrower_name):
 
         if hasattr(
@@ -104,7 +118,10 @@ class LibraryService:
 
         return loan
 
-    # 2. Return a book
+    # =================================
+    # 2. RETURN A BOOK
+    # =================================
+
     def return_copy(self, loan_id):
 
         if hasattr(self.loan_repository, "return_loan"):
@@ -132,7 +149,10 @@ class LibraryService:
 
         return loan
 
-    # 3. Get loan details
+    # =================================
+    # 3. GET LOAN DETAILS
+    # =================================
+
     def get_loan(self, loan_id):
 
         loan = self.loan_repository.get(loan_id)
@@ -142,12 +162,62 @@ class LibraryService:
 
         return loan
 
-    # 4. Get all books
+    # =================================
+    # 4. GET ALL BOOKS
+    # =================================
+
     def list_books(self):
 
         return self.book_repository.list_all()
 
-    # 5. Search books with LRU caching and relevance ranking
+    # =================================
+    # 5. IMPORT MULTIPLE BOOKS
+    # =================================
+
+    def import_books(self, books):
+
+        seen_isbns = set()
+
+        imported_count = 0
+        skipped_duplicates = 0
+
+        total_received = len(books)
+
+        for book in books:
+
+            isbn = book.isbn
+
+            # Check duplicates in the current import request
+            if isbn in seen_isbns:
+                skipped_duplicates += 1
+                continue
+
+            seen_isbns.add(isbn)
+
+            # Check whether ISBN already exists in storage
+            existing_book = self.book_repository.get(isbn)
+
+            if existing_book is not None:
+                skipped_duplicates += 1
+                continue
+
+            self.book_repository.add(book)
+            imported_count += 1
+
+        if imported_count > 0:
+            self.invalidate_search_cache()
+
+        return {
+            "message": "Books imported successfully",
+            "total_received": total_received,
+            "imported": imported_count,
+            "skipped_duplicates": skipped_duplicates
+        }
+
+    # =================================
+    # 6. SEARCH BOOKS WITH LRU CACHE
+    # =================================
+
     def search_books(self, query):
 
         query = query.strip().casefold()
